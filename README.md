@@ -1,123 +1,221 @@
 # Financial
 
-Sistema de gerenciamento financeiro pessoal desenvolvido com **Python, Django e PostgreSQL**.
+Sistema web de gerenciamento financeiro pessoal, desenvolvido com **Python** e **Django**, com integração ao **PostgreSQL**.
 
-O Financial permite que usuários gerenciem suas despesas de forma individual, incluindo compras à vista e parceladas, acompanhamento mensal de gastos e controle de pagamentos.
+O projeto permite organizar despesas, acompanhar pagamentos e visualizar informações financeiras por meio de categorias e gráficos.
 
-O projeto utiliza uma arquitetura organizada em aplicações Django, com separação de regras de negócio em serviços e testes automatizados.
+## Índice
 
-## Status do projeto
+- [Funcionalidades](#funcionalidades)
+- [Tecnologias](#tecnologias)
+- [Capturas de tela](#capturas-de-tela)
+- [Requisitos](#requisitos)
+- [Instalação e configuração](#instalacao-e-configuracao)
+- [Configuração de e-mail](#configuracao-de-e-mail)
+- [Despesas recorrentes](#despesas-recorrentes)
+- [Automação mensal no Windows](#automacao-mensal-no-windows)
+- [Testes](#testes)
+- [Segurança](#seguranca)
+- [Autor](#autor)
 
-🚧 **Em desenvolvimento**
+## Funcionalidades
 
-O sistema já possui funcionalidades essenciais para o gerenciamento de despesas pessoais. Novas melhorias na interface e funcionalidades financeiras estão previstas.
+- Cadastro, autenticação e ativação de usuários por e-mail.
+- Solicitação de redefinição de senha por e-mail.
+- Gerenciamento de perfil do usuário.
+- Cadastro, edição, exclusão e consulta de despesas.
+- Controle de despesas pagas e não pagas.
+- Organização de despesas por categorias.
+- Cadastro de despesas parceladas.
+- Cadastro e geração de despesas recorrentes.
+- Visualização de informações por gráficos.
+- Exportação de dados, incluindo CSV e XLSX.
 
 ## Tecnologias
 
 - Python
 - Django
 - PostgreSQL
-- HTML5
-- CSS3
-- JavaScript
-- Pytest
-- Pytest-Django
-- Pytest-Cov
-- Git / GitHub
+- HTML, CSS e JavaScript
+- Chart.js
+- Pytest e pytest-django
+- pytest-cov
 
-## Funcionalidades
+## Capturas de tela
+### Página inicial
+![Dashboard do Financial](docs/images/dashboard.png)
 
-### ✅ Implementadas
+### Controle de Despesas
+![Despesas](docs/images/despesas.png)
 
-#### Autenticação
+### Despesas por Categoria
+![Categoria](docs/images/categorias.png)
 
-- Cadastro de usuários
-- Ativação de conta por e-mail
-- Login por usuário ou e-mail
-- Logout seguro via POST
-- Recuperação de senha por e-mail
-- Redefinição de senha com token
+### Nova Despesa
 
-#### Perfil do usuário
+![Nova Despesa](docs/images/nova-despesa.png)
 
-- Edição dos dados do perfil
-- Alteração de senha
-- Alteração de e-mail com confirmação
+## Requisitos
 
-#### Gerenciamento de despesas
+Antes de iniciar, tenha instalado:
 
-- Cadastro de despesas
-- Edição de despesas simples e parceladas
-- Exclusão de despesas simples e parceladas
-- Cadastro de compras parceladas
-- Parcelamento com ou sem juros
-- Geração automática das parcelas
-- Organização das despesas por usuário
-- Visualização das despesas por mês
-- Navegação entre meses
-- Identificação de despesas parceladas
-- Cálculo do total de despesas pendentes do mês
-- Acompanhamento do valor total e restante de compras parceladas
+- Python compatível com a versão utilizada no projeto.
+- PostgreSQL.
+- Git.
 
-#### Controle de pagamentos
+## Instalação e configuração
 
-- Marcação de despesas como pagas
-- Reversão do status para pendente
-- Controle individual do pagamento de parcelas
-- Atualização dos valores pendentes conforme os pagamentos
-- Preservação do status de pagamento ao editar compras parceladas
+### 1. Clone o repositório
 
-#### Interface
+```bash
+git clone https://github.com/Gleison-Torres/financial.git
+cd financial
+```
 
-- Layout responsivo
-- Navbar e Footer
-- Página de cadastro de usuário
-- Página de login
-- Página inicial
-- Página "Esqueci minha senha"
-- Página "Minhas despesas"
-- Página "Nova despesa"
-- Página "Meu perfil"
-- Interface para edição e exclusão de despesas
-- Controles para atualização do status de pagamento
+### 2. Crie e ative o ambiente virtual
 
-#### Testes
+No Windows, usando PowerShell:
 
-- Testes automatizados com Pytest e Pytest-Django
-- Testes de autenticação e perfil
-- Testes dos serviços de despesas
-- Testes das views de despesas
-- Testes de controle de pagamentos
-- Validação do isolamento de dados entre usuários
-- **201 testes aprovados na última execução**
-- **100% de cobertura de código no aplicativo `expenses`**, medida com Pytest-Cov
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+```
 
-## 🚧 Em desenvolvimento / Planejado
+### 3. Instale as dependências
 
-- Desenvolvimento e aprimoramento da Home
-- Gerenciamento de categorias
-- Dashboard financeiro com gráficos e indicadores
-- Melhorias na experiência do usuário
+```bash
+python -m pip install -r requirements.txt
+```
 
-## Qualidade e organização do projeto
+### 4. Configure as variáveis de ambiente
 
-O desenvolvimento do Financial utiliza práticas como:
+Copie o arquivo `.env.example` para `.env` e preencha os valores do seu ambiente. Não compartilhe nem envie o arquivo `.env` ao GitHub.
 
-- Separação das regras de negócio em serviços
-- Testes automatizados
-- Uso de transações atômicas em operações financeiras
-- Controle de versão com Git
-- Organização das funcionalidades por GitHub Issues
-- Desenvolvimento em branches específicas
-- Revisão e integração de código por Pull Requests
-- Padronização de mensagens com Conventional Commits
+Exemplo para desenvolvimento local:
 
-## Objetivo
+```env
+# Django
+SECRET_KEY=sua-chave-secreta
+DEBUG=True
 
-O Financial está sendo desenvolvido como projeto de portfólio para aplicar conceitos de desenvolvimento **Backend com Python e Django**, persistência de dados com PostgreSQL, testes automatizados, organização de regras de negócio e boas práticas de desenvolvimento de software.
+# PostgreSQL
+DB_NAME=nome_do_banco
+DB_USER=usuario_do_banco
+DB_PASSWORD=sua_senha
+DB_HOST=localhost
+DB_PORT=5432
 
-O objetivo é evoluir o projeto até uma primeira versão estável de um sistema de gerenciamento financeiro pessoal.
+# E-mail - backend de console para desenvolvimento
+EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend
+EMAIL_HOST=smtp.gmail.com
+EMAIL_PORT=587
+EMAIL_HOST_USER=
+EMAIL_HOST_PASSWORD=
+EMAIL_USE_TLS=True
+DEFAULT_FROM_EMAIL=Financial <noreply@localhost>
+```
+
+Crie previamente o banco de dados PostgreSQL e informe as credenciais correspondentes no `.env`.
+
+### 5. Execute as migrações
+
+```bash
+python manage.py migrate
+```
+
+### 6. Inicie o servidor de desenvolvimento
+
+```bash
+python manage.py runserver
+```
+
+Acesse a aplicação em:
+
+```text
+http://127.0.0.1:8000/
+```
+
+## Configuração de e-mail
+
+Por padrão, o ambiente de desenvolvimento utiliza o backend de console do Django. As mensagens são exibidas no terminal em vez de serem enviadas de verdade.
+
+Para testar o envio real com Gmail, configure no `.env`:
+
+```env
+EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+EMAIL_HOST=smtp.gmail.com
+EMAIL_PORT=587
+EMAIL_HOST_USER=seu-endereco@gmail.com
+EMAIL_HOST_PASSWORD=sua-senha-de-aplicativo
+EMAIL_USE_TLS=True
+DEFAULT_FROM_EMAIL=Financial <seu-endereco@gmail.com>
+```
+
+Use uma **senha de aplicativo** do Google, quando aplicável. Nunca coloque credenciais reais neste README ou em arquivos versionados.
+
+## Despesas recorrentes
+
+O projeto possui regras de recorrência e gera as ocorrências como despesas. O comando de gerenciamento responsável pela geração é:
+
+```bash
+python manage.py generate_recurrences
+```
+
+A implementação atual do comando processa o mês corrente. A geração é protegida contra duplicação por meio das regras de unicidade implementadas no projeto.
+
+## Automação mensal no Windows
+
+No ambiente local, o comando pode ser executado automaticamente pelo **Agendador de Tarefas do Windows**.
+
+Configuração utilizada no ambiente de desenvolvimento:
+
+- Frequência: mensal.
+- Dia: 1º de cada mês.
+- Horário: 00:01.
+- Programa/script: caminho completo para o Python da `.venv`, por exemplo:
+
+```text
+C:\caminho\para\financial\.venv\Scripts\python.exe
+```
+
+- Argumentos:
+
+```text
+manage.py generate_recurrences
+```
+
+- Iniciar em: caminho completo da pasta do projeto, onde está o `manage.py`.
+
+Nas configurações da tarefa, habilite **Executar a tarefa o mais cedo possível após uma inicialização agendada ter sido perdida**. No ambiente configurado, a tarefa é executada quando o usuário está conectado ao Windows.
+
+> **Importante:** o Agendador de Tarefas do Windows é uma configuração local e não é enviado junto com o código ao publicar o projeto. Em produção, o agendamento deverá ser configurado no servidor ou na plataforma de hospedagem (por exemplo, com Cron em um servidor Linux). O comando atual processa somente o mês corrente; a recuperação automática de vários meses anteriores não está implementada no comando.
+
+## Testes
+
+Execute a suíte de testes com:
+
+```bash
+pytest
+```
+
+Para executar os testes com relatório de cobertura:
+
+```bash
+pytest --cov --cov-report=term-missing
+```
+
+Na execução de referência realizada durante o desenvolvimento, foram registrados **264 testes aprovados** e **100% de cobertura**. Esses números podem mudar conforme o projeto evoluir.
+
+## Segurança
+
+- Mantenha o arquivo `.env` fora do controle de versão.
+- Não publique senhas, tokens, chaves secretas ou dados pessoais.
+- Utilize valores próprios para cada ambiente.
+- Em produção, configure `DEBUG=False` e defina os hosts/domínios permitidos em `ALLOWED_HOSTS`.
 
 ## Autor
 
 **Gleison Torres**
+
+- GitHub: [Gleison-Torres](https://github.com/Gleison-Torres)
+

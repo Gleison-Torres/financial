@@ -10,12 +10,12 @@ O projeto permite organizar despesas, acompanhar pagamentos e visualizar informa
 - [Tecnologias](#tecnologias)
 - [Capturas de tela](#capturas-de-tela)
 - [Requisitos](#requisitos)
-- [Instalação e configuração](#instalacao-e-configuracao)
-- [Configuração de e-mail](#configuracao-de-e-mail)
+- [Instalação e configuração](#instalação-e-configuração)
+- [Configuração de e-mail](#configuração-de-e-mail)
 - [Despesas recorrentes](#despesas-recorrentes)
-- [Automação mensal no Windows](#automacao-mensal-no-windows)
+- [Automação mensal no Windows](#automação-mensal-no-windows)
 - [Testes](#testes)
-- [Segurança](#seguranca)
+- [Segurança](#segurança)
 - [Autor](#autor)
 
 ## Funcionalidades

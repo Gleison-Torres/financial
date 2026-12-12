@@ -147,7 +147,6 @@ MESSAGE_TAGS = {
 }
 
 # E-mails no console
-# EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 
 EMAIL_BACKEND = env(
     "EMAIL_BACKEND",

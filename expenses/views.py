@@ -171,31 +171,51 @@ def edit_expenses(request, expense_id):
 
         if form.is_valid():
             data = form.cleaned_data
-
-            update_expense(
-                expense=expense,
-                title=data['title'],
-                amount=data['amount'],
-                date=data['date'],
-                category=data['category'],
-                is_installment=data['is_installment'],
-                installments=data['installments'],
-                installment_amount=(
-                    data['installment_amount']
-                    if data['has_interest']
-                    else None
+            try:
+                update_expense(
+                    expense=expense,
+                    title=data['title'],
+                    amount=data['amount'],
+                    date=data['date'],
+                    category=data['category'],
+                    is_installment=data['is_installment'],
+                    installments=data['installments'],
+                    installment_amount=(
+                        data['installment_amount']
+                        if data['has_interest']
+                        else None
+                    ),
+                    is_recurring=data['is_recurring']
                 )
-            )
 
-            messages.success(
-                request,
-                'Despesa atualizada com sucesso!'
-            )
+                messages.success(
+                    request,
+                    'Despesa atualizada com sucesso!'
+                )
 
-            return redirect('my_expenses')
-
+                return redirect('my_expenses')
+            except ValueError as error:
+                form.add_error(None, str(error))
     else:
-        if expense.installment_group is not None:
+
+        # 1. Despesa recorrente
+        if expense.recurring_expense_id is not None:
+            recurring_expense = expense.recurring_expense
+
+            form = ExpenseForm(
+                initial={
+                    'title': recurring_expense.title,
+                    'amount': recurring_expense.amount,
+                    'date': expense.date,
+                    'category': recurring_expense.category,
+                    'is_installment': False,
+                    'is_recurring': True,
+                    'has_interest': False,
+                }
+            )
+
+        # 2. Despesa parcelada
+        elif expense.installment_group is not None:
             installment_group = Expense.objects.filter(
                 user=request.user,
                 installment_group=expense.installment_group
@@ -216,10 +236,13 @@ def edit_expenses(request, expense_id):
                     'date': first_installment.date,
                     'category': expense.category,
                     'is_installment': True,
+                    'is_recurring': False,
                     'installments': expense.total_installments,
+                    'has_interest': False,
                 }
             )
 
+        # 3. Despesa simples
         else:
             form = ExpenseForm(
                 initial={
@@ -228,10 +251,19 @@ def edit_expenses(request, expense_id):
                     'date': expense.date,
                     'category': expense.category,
                     'is_installment': False,
+                    'is_recurring': False,
+                    'has_interest': False,
                 }
             )
 
-    return render(request, 'edit_expenses.html', {'form': form, 'expense': expense})
+    return render(
+        request,
+        'edit_expenses.html',
+        {
+            'form': form,
+            'expense': expense
+        }
+    )
 
 
 @login_required(login_url='login')

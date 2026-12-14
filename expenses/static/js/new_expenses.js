@@ -144,12 +144,30 @@
     // ==================================================
 
     function updateExpenseTypeOptions() {
-      // Compra parcelada selecionada:
-      // desabilita despesa recorrente.
-      isRecurring.disabled = isInstallment.checked;
+      const form = document.getElementById("expenseForm");
+      const originalType = form.dataset.originalType || "simple";
 
-      // Despesa recorrente selecionada:
-      // desabilita compra parcelada.
+      // Despesa originalmente parcelada:
+      // Pode continuar parcelada ou virar simples,
+      // mas nunca pode virar recorrente.
+      if (originalType === "installment") {
+        isRecurring.disabled = true;
+        isInstallment.disabled = false;
+        return;
+      }
+
+      // Despesa originalmente recorrente:
+      // Pode continuar recorrente ou virar simples,
+      // mas nunca pode virar parcelada.
+      if (originalType === "recurring") {
+        isInstallment.disabled = true;
+        isRecurring.disabled = false;
+        return;
+      }
+
+      // Despesa simples ou formulário de cadastro:
+      // Mantém a exclusividade entre os dois tipos.
+      isRecurring.disabled = isInstallment.checked;
       isInstallment.disabled = isRecurring.checked;
     }
 

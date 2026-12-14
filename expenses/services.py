@@ -314,12 +314,89 @@ def update_expense(
     category,
     is_installment,
     installments=None,
-    installment_amount=None
+    installment_amount=None,
+    is_recurring=False
 ):
     was_installment = expense.installment_group is not None
+    was_recurring = expense.recurring_expense_id is not None
 
-    # 1. Simples -> Simples
-    if not was_installment and not is_installment:
+    user = expense.user
+
+    # Impede conversões entre despesas parceladas e recorrentes.
+    if was_installment and is_recurring:
+        raise ValueError(
+            'Não é possível converter uma despesa parcelada em recorrente.'
+        )
+
+    if was_recurring and is_installment:
+        raise ValueError(
+            'Não é possível converter uma despesa recorrente em parcelada.'
+        )
+
+    # 1. Recorrente -> Recorrente
+    if was_recurring and is_recurring:
+        recurring_expense = expense.recurring_expense
+
+        # Evita conflito com outra ocorrência da mesma regra.
+        date_already_exists = Expense.objects.filter(
+            recurring_expense=recurring_expense,
+            date=date
+        ).exclude(
+            pk=expense.pk
+        ).exists()
+
+        if date_already_exists:
+            raise ValueError(
+                'Já existe uma ocorrência desta recorrência '
+                'na data informada.'
+            )
+
+        # Atualiza a ocorrência selecionada.
+        expense.title = title
+        expense.amount = amount
+        expense.date = date
+        expense.category = category
+
+        expense.save(
+            update_fields=[
+                'title',
+                'amount',
+                'date',
+                'category'
+            ]
+        )
+
+        # Atualiza a regra para as próximas ocorrências.
+        recurring_expense.title = title
+        recurring_expense.amount = amount
+        recurring_expense.category = category
+        recurring_expense.day_of_month = date.day
+        recurring_expense.is_active = True
+
+        recurring_expense.save(
+            update_fields=[
+                'title',
+                'amount',
+                'category',
+                'day_of_month',
+                'is_active'
+            ]
+        )
+
+        return expense
+
+    # 2. Recorrente -> Simples
+    if was_recurring and not is_recurring:
+        recurring_expense = expense.recurring_expense
+
+        # Desativa a regra de recorrência.
+        recurring_expense.is_active = False
+        recurring_expense.save(update_fields=['is_active'])
+
+        # Desvincula somente a ocorrência selecionada.
+        expense.recurring_expense = None
+        expense.save(update_fields=['recurring_expense'])
+
         expense.title = title
         expense.amount = amount
         expense.date = date
@@ -328,10 +405,41 @@ def update_expense(
 
         return expense
 
-    # 2. Simples -> Parcelada
-    if not was_installment and is_installment:
-        user = expense.user
+    # 3. Simples -> Recorrente
+    if not was_recurring and is_recurring:
+        recurring_expense = RecurringExpense.objects.create(
+            user=user,
+            title=title,
+            amount=amount,
+            category=category,
+            day_of_month=date.day,
+            start_date=date
+        )
 
+        # Reaproveita o registro da despesa simples.
+        expense.title = title
+        expense.amount = amount
+        expense.date = date
+        expense.category = category
+        expense.recurring_expense = recurring_expense
+
+        expense.save()
+
+        return expense
+
+    # 4. Simples -> Simples
+    if not was_installment and not is_installment:
+        expense.title = title
+        expense.amount = amount
+        expense.date = date
+        expense.category = category
+
+        expense.save()
+
+        return expense
+
+    # 5. Simples -> Parcelada
+    if not was_installment and is_installment:
         expense.delete()
 
         return create_installment_expenses(
@@ -344,12 +452,9 @@ def update_expense(
             installment_amount=installment_amount
         )
 
-    # A partir daqui sabemos que a despesa original
-    # pertence a uma compra parcelada.
     installment_group = expense.installment_group
-    user = expense.user
 
-    # 3. Parcelada -> Simples
+    # 6. Parcelada -> Simples
     if was_installment and not is_installment:
         Expense.objects.filter(
             user=user,
@@ -364,8 +469,7 @@ def update_expense(
             category=category
         )
 
-    # 4. Parcelada -> Parcelada
-
+    # 7. Parcelada -> Parcelada
     old_installments = list(
         Expense.objects.filter(
             user=user,
@@ -394,6 +498,7 @@ def update_expense(
         installment_amount=installment_amount
     )
 
+    # Preserva o status das parcelas que já estavam pagas.
     for item in new_installments:
         if item.installment_number in paid_installment_numbers:
             update_payment_status(item, True)

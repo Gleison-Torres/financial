@@ -5,8 +5,10 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from expenses.models import Expense
+from expenses.models import Expense, RecurringExpense
 from expenses.services import create_expense, create_installment_expenses
+
+from unittest.mock import patch
 
 
 class ExpenseOperationViewBase(TestCase):
@@ -232,3 +234,143 @@ class EditExpenseViewTest(ExpenseOperationViewBase):
         response = self.client.get(reverse('edit_expenses', args=[999999]))
 
         self.assertEqual(response.status_code, 404)
+
+    def test_get_recurring_prefills_form(self):
+        recurring = RecurringExpense.objects.create(
+            user=self.user,
+            title='Internet',
+            amount=Decimal('120.00'),
+            category='lazer',
+            day_of_month=10,
+            start_date=date(2026, 1, 10)
+        )
+
+        expense = Expense.objects.create(
+            user=self.user,
+            title='Internet',
+            amount=Decimal('120.00'),
+            date=date(2026, 10, 10),
+            category='lazer',
+            recurring_expense=recurring
+        )
+
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse('edit_expenses', args=[expense.pk])
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        form = response.context['form']
+
+        self.assertEqual(form.initial['title'], 'Internet')
+        self.assertEqual(form.initial['amount'], Decimal('120.00'))
+        self.assertEqual(form.initial['date'], date(2026, 10, 10))
+        self.assertEqual(form.initial['category'], 'lazer')
+        self.assertTrue(form.initial['is_recurring'])
+        self.assertFalse(form.initial['is_installment'])
+
+    def test_post_recurring_to_simple(self):
+        recurring = RecurringExpense.objects.create(
+            user=self.user,
+            title='Internet',
+            amount=Decimal('120.00'),
+            category='lazer',
+            day_of_month=10,
+            start_date=date(2026, 1, 10)
+        )
+
+        expense = Expense.objects.create(
+            user=self.user,
+            title='Internet',
+            amount=Decimal('120.00'),
+            date=date(2026, 10, 10),
+            category='lazer',
+            recurring_expense=recurring
+        )
+
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse('edit_expenses', args=[expense.pk]),
+            self.edit_data()
+        )
+
+        self.assertRedirects(response, reverse('my_expenses'))
+
+        expense.refresh_from_db()
+        recurring.refresh_from_db()
+
+        self.assertIsNone(expense.recurring_expense_id)
+        self.assertFalse(recurring.is_active)
+        self.assertEqual(expense.title, 'Despesa alterada')
+
+    def test_post_recurring_to_recurring(self):
+        recurring = RecurringExpense.objects.create(
+            user=self.user,
+            title='Internet',
+            amount=Decimal('120.00'),
+            category='lazer',
+            day_of_month=10,
+            start_date=date(2026, 1, 10)
+        )
+
+        expense = Expense.objects.create(
+            user=self.user,
+            title='Internet',
+            amount=Decimal('120.00'),
+            date=date(2026, 10, 10),
+            category='lazer',
+            recurring_expense=recurring
+        )
+
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse('edit_expenses', args=[expense.pk]),
+            self.edit_data(is_recurring='on')
+        )
+
+        self.assertRedirects(response, reverse('my_expenses'))
+
+        expense.refresh_from_db()
+        recurring.refresh_from_db()
+
+        self.assertEqual(expense.title, 'Despesa alterada')
+        self.assertEqual(recurring.title, 'Despesa alterada')
+        self.assertEqual(recurring.amount, Decimal('900.00'))
+        self.assertEqual(recurring.day_of_month, 15)
+
+    @patch(
+        'expenses.views.update_expense',
+        side_effect=ValueError(
+            'Não é possível converter uma despesa parcelada em recorrente.'
+        )
+    )
+    def test_post_displays_service_validation_error(
+        self,
+        mock_update_expense
+    ):
+        expense = self.make_simple()
+
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse('edit_expenses', args=[expense.pk]),
+            self.edit_data(is_recurring='on')
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        mock_update_expense.assert_called_once()
+
+        self.assertIn(
+            'Não é possível converter uma despesa parcelada em recorrente.',
+            response.context['form'].non_field_errors()
+        )
+
+        expense.refresh_from_db()
+
+        self.assertEqual(expense.title, 'Mercado')
+        self.assertEqual(expense.amount, Decimal('150.00'))

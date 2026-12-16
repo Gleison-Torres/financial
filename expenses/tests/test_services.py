@@ -23,7 +23,10 @@ from expenses.services import (
     get_monthly_financial_summary,
     get_monthly_expenses_by_category,
     create_recurring_occurrence,
-    get_total_pending_expenses
+    get_total_pending_expenses,
+    create_recurring_expense,
+    get_recurring_occurrence_date,
+    generate_monthly_recurring_expenses,
 )
 
 
@@ -712,6 +715,164 @@ class UpdateExpenseServiceTest(TestCase):
         self.assertFalse(updated_installments[1].is_paid)
         self.assertFalse(updated_installments[2].is_paid)
 
+    def make_recurring(self):
+        recurring = RecurringExpense.objects.create(
+            user=self.user,
+            title='Internet',
+            amount=Decimal('120.00'),
+            category='lazer',
+            day_of_month=10,
+            start_date=date(2026, 1, 10)
+        )
+
+        return Expense.objects.create(
+            user=self.user,
+            title='Internet',
+            amount=Decimal('120.00'),
+            date=date(2026, 10, 10),
+            category='lazer',
+            recurring_expense=recurring
+        )
+
+    def test_recurring_to_recurring(self):
+        expense = self.make_recurring()
+        recurring = expense.recurring_expense
+
+        result = self.update(
+            expense,
+            is_recurring=True
+        )
+
+        expense.refresh_from_db()
+        recurring.refresh_from_db()
+
+        self.assertEqual(result.pk, expense.pk)
+
+        self.assertEqual(expense.title, 'Atualizada')
+        self.assertEqual(expense.amount, Decimal('900.00'))
+        self.assertEqual(expense.date, date(2026, 11, 15))
+        self.assertEqual(expense.category, 'compras')
+
+        self.assertEqual(recurring.title, 'Atualizada')
+        self.assertEqual(recurring.amount, Decimal('900.00'))
+        self.assertEqual(recurring.category, 'compras')
+        self.assertEqual(recurring.day_of_month, 15)
+        self.assertTrue(recurring.is_active)
+
+        self.assertEqual(Expense.objects.count(), 1)
+
+    def test_recurring_to_recurring_rejects_existing_date(self):
+        expense = self.make_recurring()
+        recurring = expense.recurring_expense
+
+        Expense.objects.create(
+            user=self.user,
+            title='Outra ocorrência',
+            amount=Decimal('120.00'),
+            date=date(2026, 11, 15),
+            category='lazer',
+            recurring_expense=recurring
+        )
+
+        with self.assertRaises(ValueError):
+            self.update(
+                expense,
+                is_recurring=True
+            )
+
+        expense.refresh_from_db()
+
+        self.assertEqual(expense.title, 'Internet')
+        self.assertEqual(expense.date, date(2026, 10, 10))
+        self.assertEqual(Expense.objects.count(), 2)
+
+    def test_recurring_to_simple(self):
+        expense = self.make_recurring()
+        recurring = expense.recurring_expense
+
+        result = self.update(expense)
+
+        expense.refresh_from_db()
+        recurring.refresh_from_db()
+
+        self.assertEqual(result.pk, expense.pk)
+        self.assertIsNone(expense.recurring_expense_id)
+
+        self.assertFalse(recurring.is_active)
+
+        self.assertEqual(expense.title, 'Atualizada')
+        self.assertEqual(expense.amount, Decimal('900.00'))
+        self.assertEqual(expense.date, date(2026, 11, 15))
+        self.assertEqual(expense.category, 'compras')
+
+        self.assertEqual(Expense.objects.count(), 1)
+
+    def test_simple_to_recurring(self):
+        expense = self.make_simple()
+        old_id = expense.pk
+
+        result = self.update(
+            expense,
+            is_recurring=True
+        )
+
+        expense.refresh_from_db()
+
+        self.assertEqual(result.pk, old_id)
+        self.assertIsNotNone(expense.recurring_expense_id)
+
+        recurring = expense.recurring_expense
+
+        self.assertEqual(recurring.user, self.user)
+        self.assertEqual(recurring.title, 'Atualizada')
+        self.assertEqual(recurring.amount, Decimal('900.00'))
+        self.assertEqual(recurring.category, 'compras')
+        self.assertEqual(recurring.day_of_month, 15)
+        self.assertEqual(recurring.start_date, date(2026, 11, 15))
+
+        self.assertEqual(Expense.objects.count(), 1)
+        self.assertEqual(RecurringExpense.objects.count(), 1)
+
+    def test_installments_to_recurring_is_not_allowed(self):
+        installments = self.make_installments()
+
+        with self.assertRaises(ValueError):
+            self.update(
+                installments[0],
+                is_recurring=True
+            )
+
+        self.assertEqual(Expense.objects.count(), 3)
+
+    def test_recurring_to_installments_is_not_allowed(self):
+        expense = self.make_recurring()
+
+        with self.assertRaises(ValueError):
+            self.update(
+                expense,
+                is_installment=True,
+                installments=3
+            )
+
+        self.assertEqual(Expense.objects.count(), 1)
+
+        expense.refresh_from_db()
+
+        self.assertIsNotNone(expense.recurring_expense_id)
+
+    def test_installments_to_installments_without_paid_installments(self):
+        installments = self.make_installments()
+
+        result = self.update(
+            installments[0],
+            is_installment=True,
+            installments=2
+        )
+
+        self.assertEqual(len(result), 2)
+        self.assertFalse(any(item.is_paid for item in result))
+        self.assertEqual(Expense.objects.count(), 2)
+
 
 class UpdatePaymentStatusServiceTests(TestCase):
 
@@ -1136,3 +1297,178 @@ class GetTotalPendingExpensesTest(TestCase):
         total = get_total_pending_expenses(self.user)
 
         self.assertEqual(total, Decimal('0.00'))
+
+
+class RecurringExpenseServiceTest(TestCase):
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username='recurring_service_user',
+            password='Teste123!'
+        )
+
+        self.recurring = RecurringExpense.objects.create(
+            user=self.user,
+            title='Internet',
+            amount=Decimal('120.00'),
+            category='lazer',
+            day_of_month=10,
+            start_date=date(2026, 1, 10)
+        )
+
+    def test_create_recurring_expense(self):
+        recurring, expense = create_recurring_expense(
+            user=self.user,
+            title='Aluguel',
+            amount=Decimal('1500.00'),
+            date=date(2026, 9, 5),
+            category='moradia'
+        )
+
+        self.assertEqual(RecurringExpense.objects.count(), 2)
+        self.assertEqual(Expense.objects.count(), 1)
+
+        self.assertEqual(recurring.title, 'Aluguel')
+        self.assertEqual(recurring.amount, Decimal('1500.00'))
+        self.assertEqual(recurring.day_of_month, 5)
+        self.assertEqual(recurring.start_date, date(2026, 9, 5))
+        self.assertTrue(recurring.is_active)
+
+        self.assertEqual(expense.recurring_expense, recurring)
+        self.assertEqual(expense.date, date(2026, 9, 5))
+
+    def test_create_recurring_expense_with_invalid_amount(self):
+        with self.assertRaises(ValueError):
+            create_recurring_expense(
+                user=self.user,
+                title='Aluguel',
+                amount=Decimal('0.00'),
+                date=date(2026, 9, 5),
+                category='moradia'
+            )
+
+        self.assertEqual(RecurringExpense.objects.count(), 1)
+        self.assertEqual(Expense.objects.count(), 0)
+
+    def test_get_recurring_occurrence_date(self):
+        result = get_recurring_occurrence_date(
+            self.recurring,
+            2026,
+            2
+        )
+
+        self.assertEqual(result, date(2026, 2, 10))
+
+    def test_get_recurring_occurrence_date_adjusts_day_at_month_end(self):
+        self.recurring.day_of_month = 31
+
+        result = get_recurring_occurrence_date(
+            self.recurring,
+            2026,
+            2
+        )
+
+        self.assertEqual(result, date(2026, 2, 28))
+
+    def test_create_recurring_occurrence(self):
+        expense = create_recurring_occurrence(
+            self.recurring,
+            2026,
+            2
+        )
+
+        self.assertIsNotNone(expense)
+        self.assertEqual(expense.date, date(2026, 2, 10))
+        self.assertEqual(expense.recurring_expense, self.recurring)
+        self.assertEqual(Expense.objects.count(), 1)
+
+    def test_create_recurring_occurrence_does_not_duplicate_existing(self):
+        existing = Expense.objects.create(
+            user=self.user,
+            title='Internet',
+            amount=Decimal('120.00'),
+            date=date(2026, 2, 10),
+            category='lazer',
+            recurring_expense=self.recurring
+        )
+
+        result = create_recurring_occurrence(
+            self.recurring,
+            2026,
+            2
+        )
+
+        self.assertEqual(result.pk, existing.pk)
+        self.assertEqual(Expense.objects.count(), 1)
+
+    def test_create_recurring_occurrence_returns_none_before_start_date(self):
+        result = create_recurring_occurrence(
+            self.recurring,
+            2025,
+            12
+        )
+
+        self.assertIsNone(result)
+        self.assertEqual(Expense.objects.count(), 0)
+
+    def test_create_recurring_occurrence_rejects_inactive_recurrence(self):
+        self.recurring.is_active = False
+        self.recurring.save(update_fields=['is_active'])
+
+        with self.assertRaises(ValueError):
+            create_recurring_occurrence(
+                self.recurring,
+                2026,
+                2
+            )
+
+        self.assertEqual(Expense.objects.count(), 0)
+
+    def test_generate_monthly_recurring_expenses(self):
+        created = generate_monthly_recurring_expenses(
+            2026,
+            2
+        )
+
+        self.assertEqual(len(created), 1)
+        self.assertEqual(created[0].date, date(2026, 2, 10))
+        self.assertEqual(Expense.objects.count(), 1)
+
+    def test_generate_monthly_skips_existing_occurrence(self):
+        Expense.objects.create(
+            user=self.user,
+            title='Internet',
+            amount=Decimal('120.00'),
+            date=date(2026, 2, 10),
+            category='lazer',
+            recurring_expense=self.recurring
+        )
+
+        created = generate_monthly_recurring_expenses(
+            2026,
+            2
+        )
+
+        self.assertEqual(created, [])
+        self.assertEqual(Expense.objects.count(), 1)
+
+    def test_generate_monthly_skips_occurrence_before_start_date(self):
+        created = generate_monthly_recurring_expenses(
+            2025,
+            12
+        )
+
+        self.assertEqual(created, [])
+        self.assertEqual(Expense.objects.count(), 0)
+
+    def test_generate_monthly_ignores_inactive_recurrences(self):
+        self.recurring.is_active = False
+        self.recurring.save(update_fields=['is_active'])
+
+        created = generate_monthly_recurring_expenses(
+            2026,
+            2
+        )
+
+        self.assertEqual(created, [])
+        self.assertEqual(Expense.objects.count(), 0)

@@ -30,8 +30,17 @@ utilizando o mesmo estilo CSS e a mesma regra JavaScript de "new_expenses.html"
           <p>Atualize as informações da sua despesa.</p>
         </div>
 
-        <form class="expense-form" id="expenseForm" method="post" action="{% url 'edit_expenses' expense.id %}">
+        <form class="expense-form" id="expenseForm" method="post" action="{% url 'edit_expenses' expense.id %}" data-original-type="{% if expense.installment_group %}installment{% elif expense.recurring_expense_id %}recurring{% else %}simple{% endif %}">
           {% csrf_token %}
+
+           <span class="error-message">
+              {% if form.non_field_errors %}
+                  {% for error in form.non_field_errors %}
+                      <span class="error-message">{{ error }}</span>
+                  {% endfor %}
+              {% endif %}
+           </span>
+
           <div class="expense-field">
             <label class="expense-label" for="title">Título</label>
             <div class="expense-control">
@@ -181,7 +190,24 @@ utilizando o mesmo estilo CSS e a mesma regra JavaScript de "new_expenses.html"
               <p class="expense-hint" id="installmentHint"></p>
             </div>
           </div>
+          <!-- Despesa recorrente -->
+          <div class="expense-toggle-block">
+            <label class="expense-switch-row" for="isRecurring">
+              <span class="expense-switch">
+                <input
+                  type="checkbox"
+                  id="isRecurring"
+                  name="is_recurring"
+                  {% if form.is_recurring.value %}checked{% endif %}>
+                <span class="expense-slider"></span>
+              </span>
+              <span class="expense-switch-text">Despesa recorrente</span>
+            </label>
 
+            <p class="expense-hint">
+              A despesa será repetida mensalmente até que você cancele no menu "Minhas despesas".
+            </p>
+          </div>
           <button type="submit" class="expense-btn">
             <i class="fa-solid fa-floppy-disk"></i> Salvar alterações
           </button>

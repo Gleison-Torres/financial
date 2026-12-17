@@ -204,7 +204,7 @@ Para executar os testes com relatório de cobertura:
 pytest --cov --cov-report=term-missing
 ```
 
-Na execução de referência realizada durante o desenvolvimento, foram registrados **264 testes aprovados** e **100% de cobertura**. Esses números podem mudar conforme o projeto evoluir.
+Na execução de referência realizada durante o desenvolvimento, foram registrados **287 testes aprovados** e **100% de cobertura**. Esses números podem mudar conforme o projeto evoluir.
 
 ## Segurança
 

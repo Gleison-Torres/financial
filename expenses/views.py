@@ -113,6 +113,11 @@ def my_expenses(request):
         recurring_expense__isnull=False
     )
 
+    # Total de despesas recorrentes do mês
+    recurring_total = recurring_expenses.aggregate(
+        total=Sum('amount')
+    )['total'] or 0
+
     other_expenses = expenses.filter(
         recurring_expense__isnull=True
     )
@@ -135,7 +140,8 @@ def my_expenses(request):
         'month_total': month_total,
         'month_count': month_count,
         'installment_summaries': installment_summaries,
-        'total_pending_expenses': total_pending_expenses
+        'total_pending_expenses': total_pending_expenses,
+        'recurring_total': recurring_total,
     }
 
     return render(request, 'my_expenses.html', context)

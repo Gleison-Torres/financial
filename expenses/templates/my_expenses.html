@@ -319,6 +319,7 @@
       {% if recurring_expenses %}
         <section class="glass-card" aria-labelledby="recurring-expenses-title">
           <header class="card-header">
+
             <h2 id="recurring-expenses-title">Despesas recorrentes</h2>
           </header>
 
@@ -326,7 +327,7 @@
             <article class="installment-card recurring-total-card">
 
               <div class="installment-value">
-                R$ 200,00{{ recurring_total|floatformat:2 }}
+                R$ {{ recurring_total|floatformat:2 }}
 
                 <small>
                   Total de despesas recorrentes

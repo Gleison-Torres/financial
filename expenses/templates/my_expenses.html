@@ -315,6 +315,33 @@
             {% endfor %}
         </div>
       </section>
+            <!-- Total de despesas recorrentes -->
+      {% if recurring_expenses %}
+        <section class="glass-card" aria-labelledby="recurring-expenses-title">
+          <header class="card-header">
+
+            <h2 id="recurring-expenses-title">Despesas recorrentes</h2>
+          </header>
+
+          <div class="installment-grid" id="recurringExpensesSummary">
+            <article class="installment-card recurring-total-card">
+
+              <div class="installment-value">
+                R$ {{ recurring_total|floatformat:2 }}
+
+                <small>
+                  Total de despesas recorrentes
+                </small>
+              </div>
+
+              <span class="expense-meta">
+                Referente a {{ current_month|date:"F Y" }}
+              </span>
+
+            </article>
+          </div>
+        </section>
+      {% endif %}
     </section>
 
     <div class="modal-overlay" id="deleteModal" hidden>

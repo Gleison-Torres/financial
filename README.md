@@ -57,9 +57,9 @@ O projeto permite organizar despesas, acompanhar pagamentos e visualizar informa
 
 ## Requisitos
 
-Antes de iniciar, tenha instalado:
+Antes de iniciar, certifique-se de ter instalado:
 
-- Python compatível com a versão utilizada no projeto.
+- Python 3.14.x.
 - PostgreSQL.
 - Git.
 
